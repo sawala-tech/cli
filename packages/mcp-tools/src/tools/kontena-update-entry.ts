@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { withEntryPath } from '../lib/kontena-entry'
 import { resolveSchemaType } from '../lib/kontena-schema'
 import type { ToolContext } from '../context'
 import { zodParser, type ToolDefinition, type ToolInputSchema } from '../types'
@@ -6,7 +7,8 @@ import { zodParser, type ToolDefinition, type ToolInputSchema } from '../types'
 const inputZod = z
   .object({
     schemaSlug: z.string().min(1),
-    slugOrId: z.string().min(1),
+    slugOrId: z.string().min(1).optional(),
+    locale: z.string().min(1).optional(),
     patch: z.record(z.string(), z.unknown()),
     publish: z.boolean().optional(),
   })
@@ -23,14 +25,17 @@ const inputSchema: ToolInputSchema = {
     },
     slugOrId: {
       type: 'string',
-      description:
-        'Entry ULID or slug. Ignored for single-type schemas (they have one entry per locale).',
+      description: 'Entry id or slug. Leave it out for a single schema.',
+    },
+    locale: {
+      type: 'string',
+      description: 'Required for a single schema. In a collection schema, needed only when the same slug exists in several locales.',
     },
     patch: {
       type: 'object',
       description:
-        'Partial-of-create body. Any subset of `slug`, `locale`, `data`, `status`, `publishedAt`. ' +
-        'PUT replacement semantics.',
+        'For a collection schema: any of `slug`, `data`, `status` (`draft` or `published`) and `publishedAt` ' +
+        '(ISO 8601). For a single schema: the complete `data` is required.',
     },
     publish: {
       type: 'boolean',
@@ -38,7 +43,7 @@ const inputSchema: ToolInputSchema = {
         "Convenience flag: when true, also sets `status='published'` in the same write.",
     },
   },
-  required: ['schemaSlug', 'slugOrId', 'patch'],
+  required: ['schemaSlug', 'patch'],
   additionalProperties: false,
 }
 
@@ -46,10 +51,16 @@ export const kontenaUpdateEntryTool: ToolDefinition<Input> = {
   name: 'sawala_kontena_update_entry',
   group: 'kontena',
   description:
-    'Update a Kontena content entry. Transparently fetches the schema to route single vs collection. ' +
-    'PUT replacement semantics; 404 if the entry does not exist; 422 if the patch violates schema constraints.',
+    'Change a Kontena entry. In a collection schema, only the fields in `patch.data` change. In a ' +
+    'single schema, `patch.data` replaces all content of that locale.',
   inputSchema,
-  annotations: { title: 'Update Kontena entry', readOnlyHint: false },
+  annotations: {
+    title: 'Update Kontena entry',
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
   parseInput: zodParser(inputZod),
   async handle(input: Input, ctx: ToolContext) {
     if (!ctx.activeProjectId) {
@@ -61,10 +72,16 @@ export const kontenaUpdateEntryTool: ToolDefinition<Input> = {
     const payload: Record<string, unknown> = { ...input.patch }
     if (input.publish) payload.status = 'published'
     const schemaType = await resolveSchemaType(ctx, projectId, input.schemaSlug)
-    const url =
-      schemaType === 'single'
-        ? `/cli/kontena/projects/${encodeURIComponent(projectId)}/content/single/${encodeURIComponent(input.schemaSlug)}`
-        : `/cli/kontena/projects/${encodeURIComponent(projectId)}/content/collection/${encodeURIComponent(input.schemaSlug)}/${encodeURIComponent(input.slugOrId)}`
-    return await ctx.api<unknown>(url, { method: 'PUT', body: payload })
+    if (schemaType === 'single') {
+      return await ctx.api<unknown>(
+        `/cli/kontena/projects/${encodeURIComponent(projectId)}/content/single/${encodeURIComponent(input.schemaSlug)}`,
+        { method: 'PUT', body: { ...(input.locale ? { locale: input.locale } : {}), ...payload } },
+      )
+    }
+    const { schemaSlug, slugOrId, locale } = input
+    if (!slugOrId) throw new Error('Pass `slugOrId`: this is a collection schema, which has many entries.')
+    return await withEntryPath(ctx, projectId, { schemaSlug, slugOrId, locale }, (path) =>
+      ctx.api<unknown>(path, { method: 'PUT', body: payload }),
+    )
   },
 }

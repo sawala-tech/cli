@@ -47,13 +47,13 @@ const inputSchema: ToolInputSchema = {
   properties: {
     formSlugOrId: {
       type: 'string',
-      description: 'Form ULID or slug whose submissions you want to list.',
+      description: 'Form id or slug whose submissions you want to list.',
     },
     limit: {
       type: 'integer',
       minimum: 1,
       maximum: 100,
-      description: 'Page size (default 50, max 100).',
+      description: 'Page size (default 25, max 100).',
     },
     cursor: {
       type: 'string',
@@ -103,14 +103,15 @@ export const formulirListSubmissionsTool: ToolDefinition<Input> = {
   name: 'sawala_formulir_list_submissions',
   group: 'formulir',
   description:
-    'List submissions for a Formulir form (resolves slug → id first). Formulir ' +
-    'submissions are user responses to a form: `public` and `embed` sources are ' +
-    'end-user submissions (public form page / embedded widget), while `internal` ' +
-    'is dashboard entry by a teammate. The response omits the per-submission ' +
-    '`data` payload to stay compact; fetch a specific submission with ' +
-    '`sawala_formulir_get_submission` to read its full body.',
+    'List the submissions (responses) of a Formulir form, newest first, without the answers. Returns ' +
+    '25 per page by default; `pagination.nextCursor` gets the next page. ' +
+    '`sawala_formulir_get_submission` returns the answers of one submission.',
   inputSchema,
-  annotations: { title: 'List Formulir submissions', readOnlyHint: true },
+  annotations: {
+    title: 'List Formulir submissions',
+    readOnlyHint: true,
+    openWorldHint: false,
+  },
   parseInput: zodParser(inputZod),
   async handle(input: Input, ctx: ToolContext) {
     if (!ctx.activeProjectId) {
@@ -121,7 +122,7 @@ export const formulirListSubmissionsTool: ToolDefinition<Input> = {
     const projectId = ctx.activeProjectId
     const formId = await resolveFormId(ctx, projectId, input.formSlugOrId)
 
-    const limit = input.limit ?? 50
+    const limit = input.limit ?? 25
     const params = new URLSearchParams()
     params.set('limit', String(limit))
     if (input.cursor) params.set('cursor', input.cursor)

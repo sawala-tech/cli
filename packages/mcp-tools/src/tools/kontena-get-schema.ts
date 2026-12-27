@@ -40,7 +40,7 @@ const inputSchema: ToolInputSchema = {
   properties: {
     slugOrId: {
       type: 'string',
-      description: 'Schema ULID or human-readable slug.',
+      description: 'Schema id or slug.',
     },
   },
   required: ['slugOrId'],
@@ -51,13 +51,13 @@ export const kontenaGetSchemaTool: ToolDefinition<Input> = {
   name: 'sawala_kontena_get_schema',
   group: 'kontena',
   description:
-    'Fetch a single Kontena content schema by ULID or slug. Kontena is the lightweight ' +
-    'content service in the Sawala suite: a schema describes the shape of a content type ' +
-    '(fields, locales, single-vs-collection) and entries live inside it. The underlying ' +
-    'API only resolves ULIDs server-side, so this tool tries the ULID lookup first and, ' +
-    'on 404, falls back to listing schemas and matching by slug.',
+    'Get one Kontena content schema by id or slug, with its fields, locales and type.',
   inputSchema,
-  annotations: { title: 'Get Kontena content schema', readOnlyHint: true },
+  annotations: {
+    title: 'Get Kontena content schema',
+    readOnlyHint: true,
+    openWorldHint: false,
+  },
   parseInput: zodParser(inputZod),
   async handle(input: Input, ctx: ToolContext) {
     if (!ctx.activeProjectId) {

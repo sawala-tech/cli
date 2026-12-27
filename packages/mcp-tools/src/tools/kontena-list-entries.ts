@@ -21,6 +21,9 @@ const inputZod = z
     schemaSlug: z.string().min(1),
     locale: z.string().optional(),
     state: z.enum(['preview', 'live']).optional(),
+    search: z.string().min(1).max(200).optional(),
+    limit: z.number().int().min(1).max(100).optional(),
+    cursor: z.string().min(1).optional(),
   })
   .strict()
 
@@ -44,6 +47,22 @@ const inputSchema: ToolInputSchema = {
         'Publication state filter. `preview` includes drafts; `live` returns only ' +
         'published entries (default).',
     },
+    search: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 200,
+      description: 'Only entries whose slug or `title` field contains this text.',
+    },
+    limit: {
+      type: 'integer',
+      minimum: 1,
+      maximum: 100,
+      description: 'Page size (default 25, max 100).',
+    },
+    cursor: {
+      type: 'string',
+      description: 'The `nextCursor` of the previous page.',
+    },
   },
   required: ['schemaSlug'],
   additionalProperties: false,
@@ -53,12 +72,15 @@ export const kontenaListEntriesTool: ToolDefinition<Input> = {
   name: 'sawala_kontena_list_entries',
   group: 'kontena',
   description:
-    'List entries inside a Kontena content schema. Kontena is the lightweight content ' +
-    'service in the Sawala suite: schemas describe content models, entries are the ' +
-    'individual records. The `state` argument controls whether unpublished drafts are ' +
-    'included (`preview`) or only published content (`live`, the default).',
+    'List the entries of a Kontena schema, newest first, without their content. Drafts ' +
+    'are left out unless `state` is `preview`. Returns 25 entries per page by default; ' +
+    '`pagination.nextCursor` gets the next page.',
   inputSchema,
-  annotations: { title: 'List Kontena entries', readOnlyHint: true },
+  annotations: {
+    title: 'List Kontena entries',
+    readOnlyHint: true,
+    openWorldHint: false,
+  },
   parseInput: zodParser(inputZod),
   async handle(input: Input, ctx: ToolContext) {
     if (!ctx.activeProjectId) {
@@ -70,6 +92,9 @@ export const kontenaListEntriesTool: ToolDefinition<Input> = {
     const params = new URLSearchParams()
     params.set('publicationState', state)
     if (input.locale) params.set('locale', input.locale)
+    if (input.search) params.set('q', input.search)
+    params.set('limit', String(input.limit ?? 25))
+    if (input.cursor) params.set('cursor', input.cursor)
     const result = await ctx.api<EntryListResponse>(
       `/cli/kontena/projects/${encodeURIComponent(ctx.activeProjectId)}/content/collection/${encodeURIComponent(input.schemaSlug)}?${params.toString()}`,
     )

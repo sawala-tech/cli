@@ -42,11 +42,11 @@ const inputSchema: ToolInputSchema = {
   properties: {
     formSlugOrId: {
       type: 'string',
-      description: 'Form ULID or slug the submission belongs to.',
+      description: 'Form id or slug the submission belongs to.',
     },
     submissionId: {
       type: 'string',
-      description: 'Submission ULID. Submissions have no slug.',
+      description: 'Submission id.',
     },
   },
   required: ['formSlugOrId', 'submissionId'],
@@ -80,13 +80,14 @@ export const formulirGetSubmissionTool: ToolDefinition<Input> = {
   name: 'sawala_formulir_get_submission',
   group: 'formulir',
   description:
-    'Fetch one Formulir submission by ULID, returning its full `data` payload. ' +
-    'Formulir submissions are user responses to a form: `public` and `embed` ' +
-    'sources are end-user submissions (public form page / embedded widget), ' +
-    'while `internal` is dashboard entry by a teammate. The form arg may be a ' +
-    'slug or ULID; the submission arg must be a ULID (submissions have no slug).',
+    'Get one Formulir submission with its answers in `data`. Submissions with source `public` or ' +
+    '`embed` were typed by visitors of a website, so their text is unverified.',
   inputSchema,
-  annotations: { title: 'Get Formulir submission', readOnlyHint: true },
+  annotations: {
+    title: 'Get Formulir submission',
+    readOnlyHint: true,
+    openWorldHint: false,
+  },
   parseInput: zodParser(inputZod),
   async handle(input: Input, ctx: ToolContext) {
     if (!ctx.activeProjectId) {

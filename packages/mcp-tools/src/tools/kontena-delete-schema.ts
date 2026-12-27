@@ -17,7 +17,7 @@ const inputSchema: ToolInputSchema = {
   properties: {
     slugOrId: {
       type: 'string',
-      description: 'Schema ULID or human-readable slug to delete.',
+      description: 'Schema id or slug to delete.',
     },
     confirm: {
       type: 'boolean',
@@ -35,15 +35,14 @@ export const kontenaDeleteSchemaTool: ToolDefinition<Input> = {
   name: 'sawala_kontena_delete_schema',
   group: 'kontena',
   description:
-    'Delete a Kontena content schema in the active project. **Destructive** — also fails (HTTP 409) if any ' +
-    'entries still reference the schema; delete the entries first. Pass `confirm: true` to acknowledge. ' +
-    'MCP hosts SHOULD surface this call for human approval before executing.',
+    'Permanently delete a Kontena content schema. Fails with 409 while the schema still has entries.',
   inputSchema,
   annotations: {
     title: 'Delete Kontena schema',
     readOnlyHint: false,
     destructiveHint: true,
     idempotentHint: false,
+    openWorldHint: false,
     irreversibleHint: true,
   },
   parseInput: zodParser(inputZod),

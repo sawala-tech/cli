@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { SCHEMA_BODY_PROPERTIES } from '../lib/kontena-schema-body'
 import type { ToolContext } from '../context'
 import { zodParser, type ToolDefinition, type ToolInputSchema } from '../types'
 
@@ -15,9 +16,9 @@ const inputSchema: ToolInputSchema = {
   properties: {
     schema: {
       type: 'object',
-      description:
-        'Schema body to create. Required fields: `name`, `type` (`single` or `collection`), `fields`. ' +
-        'Optional: `slug` (auto-derived from name if omitted), `locales`, `staticExport`, `indexFields`.',
+      description: 'The schema to create.',
+      properties: SCHEMA_BODY_PROPERTIES,
+      required: ['name', 'type', 'fields'],
     },
   },
   required: ['schema'],
@@ -28,11 +29,16 @@ export const kontenaCreateSchemaTool: ToolDefinition<Input> = {
   name: 'sawala_kontena_create_schema',
   group: 'kontena',
   description:
-    'Create a new Kontena content schema in the active project. The `schema` input is sent as the POST body; ' +
-    'see the Kontena docs for the field-definition shape. Returns the created schema row. The backend rejects ' +
-    'duplicate slugs with HTTP 409. Requires admin role on the active org.',
+    'Create a Kontena content schema (content type) in a Sawala project and return it. Fails with 409 ' +
+    'if the slug is already used.',
   inputSchema,
-  annotations: { title: 'Create Kontena schema', readOnlyHint: false },
+  annotations: {
+    title: 'Create Kontena schema',
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
   parseInput: zodParser(inputZod),
   async handle(input: Input, ctx: ToolContext) {
     if (!ctx.activeProjectId) {
