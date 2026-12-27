@@ -43,13 +43,42 @@ export async function resolveSchemaType(
     if (!isNotFound(err)) throw err
   }
 
-  const listResult = await ctx.api<SchemaListResponse>(`${base}?limit=100`)
-  const match = listResult.data.find((s) => s.slug === schemaSlug)
-  if (!match) {
-    const available = listResult.data.map((s) => s.slug).join(', ') || '(none)'
-    throw new Error(`Schema '${schemaSlug}' not found. Available slugs: ${available}.`)
+  return normalize((await findSchemaBySlug(ctx, projectId, schemaSlug)).type)
+}
+
+/**
+ * Run a call against one schema's path, given its ULID or slug.
+ *
+ * The API's schema routes take ULIDs only, so a slug gets a 404. Then look the
+ * slug up and repeat the call with its id. A 404 means the first call changed
+ * nothing, so this is safe for writes too.
+ */
+export async function withSchemaPath<T>(
+  ctx: ToolContext,
+  projectId: string,
+  slugOrId: string,
+  call: (path: string) => Promise<T>,
+): Promise<T> {
+  const base = `/cli/kontena/projects/${encodeURIComponent(projectId)}/schemas`
+  try {
+    return await call(`${base}/${encodeURIComponent(slugOrId)}`)
+  } catch (err) {
+    if (!isNotFound(err)) throw err
   }
-  return normalize(match.type)
+  const { id } = await findSchemaBySlug(ctx, projectId, slugOrId)
+  return await call(`${base}/${encodeURIComponent(id)}`)
+}
+
+async function findSchemaBySlug(ctx: ToolContext, projectId: string, slug: string): Promise<SchemaRow> {
+  const list = await ctx.api<SchemaListResponse>(
+    `/cli/kontena/projects/${encodeURIComponent(projectId)}/schemas?limit=100`,
+  )
+  const match = list.data.find((s) => s.slug === slug)
+  if (!match) {
+    const available = list.data.map((s) => s.slug).join(', ') || '(none)'
+    throw new Error(`Schema '${slug}' not found. Available slugs: ${available}.`)
+  }
+  return match
 }
 
 // Anything that is not explicitly 'single' routes as a collection, matching the

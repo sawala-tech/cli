@@ -1,8 +1,8 @@
 # @sawala/mcp-tools
 
 Sawala's MCP tools as plain code, without a server. `@sawala/mcp` (local, over
-stdio) bundles this package, and the hosted server in `sawala-cloud-core` will
-use it too. It isn't published to npm yet.
+stdio) and Sawala's hosted MCP server both use this package. To use Sawala from
+an AI app, install `@sawala/mcp` instead.
 
 - One file per tool in `src/tools/`. Add new ones to `ALL_TOOLS` in `src/tools/index.ts`.
 - `group` says which product a tool belongs to. `toolsInGroups(['core', 'kontena'])` picks tools by product.

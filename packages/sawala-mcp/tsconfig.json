@@ -1,7 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "noEmit": true
+    "noEmit": true,
+    // Use the tools' source, so no build of that package is needed first.
+    // esbuild reads this too; vitest.config.ts repeats it.
+    "paths": { "@sawala/mcp-tools": ["../mcp-tools/src/index.ts"] }
   },
   "include": ["src/**/*", "test/**/*"],
   "exclude": ["dist", "node_modules"]

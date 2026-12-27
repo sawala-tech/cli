@@ -51,3 +51,32 @@ describe('sawala_kontena_update_schema', () => {
     )
   })
 })
+
+describe('sawala_kontena_update_schema with a slug', () => {
+  const calls: string[] = []
+  const fakeApi = async (url: string, init?: RequestInit) => {
+    const path = url.replace('https://api.sawala.cloud/cli/kontena/projects/proj_01abc', '')
+    calls.push(`${init?.method ?? 'GET'} ${path}`)
+    const [status, body] =
+      path === '/schemas?limit=100'
+        ? [200, { data: [{ id: 'sch_1', slug: 'posts', type: 'collection' }] }]
+        : path === '/schemas/sch_1'
+          ? [200, { ok: true }]
+          : [404, { error: 'NOT_FOUND' }]
+    return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  }
+
+  it('looks up the id, because the API takes ids only', async () => {
+    calls.length = 0
+    vi.stubGlobal('fetch', vi.fn(fakeApi))
+    await kontenaUpdateSchemaTool.handle({ slugOrId: 'posts', patch: { name: 'News' } }, baseCtx)
+    expect(calls).toEqual(['PUT /schemas/posts', 'GET /schemas?limit=100', 'PUT /schemas/sch_1'])
+  })
+
+  it('lists the slugs that exist when nothing matches', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeApi))
+    await expect(kontenaUpdateSchemaTool.handle({ slugOrId: 'nope', patch: { name: 'News' } }, baseCtx)).rejects.toThrow(
+      "Schema 'nope' not found. Available slugs: posts.",
+    )
+  })
+})
