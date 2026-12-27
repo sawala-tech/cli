@@ -11,7 +11,7 @@ Kontena is the editorial content store. A **schema** is a content model; an
 **entry** is a piece of content shaped by it. Both live inside a project.
 
 Read `sawala-cli` first for scope, `--dry-run`, and `--yes` conventions. The
-one that bites hardest here: **`update` is a PUT replacement.**
+one that bites hardest here: **`schema update` replaces the whole field list.**
 
 Prefer the MCP tools (`sawala_kontena_*`, 12 of them) when available; the CLI
 group is `sawala kontena` (13 subcommands).
@@ -36,13 +36,10 @@ single-type schema is an upsert**, not a 409, and that `entry delete` on one
     sawala kontena schema list
     sawala kontena schema get <slugOrId>
     sawala kontena schema create -f model.json
-    sawala kontena schema update <slugOrId> -f model.json    # PUT replacement
+    sawala kontena schema update <slugOrId> -f model.json    # replaces all fields
     sawala kontena schema delete <slugOrId> [-y]
 
-`schema get` accepts a ULID or a slug: it tries the ULID route first and, on a
-404, lists schemas and matches by slug. **That fallback lists only the first
-100 schemas**, so in a very large project a slug lookup can miss something that
-exists — pass the ULID if a slug you expect reports `not found`.
+`<slugOrId>` is a ULID or a slug in every command.
 
 Unlike Datana, Kontena **does** expose `schema delete`. It is destructive and
 requires `-y/--yes` or a TTY. Surface it to the user rather than adding the
@@ -50,7 +47,7 @@ flag yourself.
 
 ### Adding a field — the operation agents get wrong
 
-`schema update` replaces the stored document. Sending only the new field
+`schema update` replaces the stored field list. Sending only the new field
 deletes every other field. Always pull, append, push:
 
     sawala kontena schema get article > /tmp/article.json
@@ -79,14 +76,17 @@ with `sawala kontena schema get <slug>`.
 ## Entries
 
     sawala kontena entry list <schemaSlug> [--locale <code>]
-    sawala kontena entry get <schemaSlug> <slugOrId> [--locale <code>]
+    sawala kontena entry get <schemaSlug> [slugOrId] [--locale <code>]
     sawala kontena entry create <schemaSlug> -f entry.json [--publish]
-    sawala kontena entry update <schemaSlug> <slugOrId> -f entry.json [--publish]
-    sawala kontena entry publish <schemaSlug> <slugOrId>
-    sawala kontena entry unpublish <schemaSlug> <slugOrId>
+    sawala kontena entry update <schemaSlug> <slugOrId> -f entry.json [--locale <code>] [--publish]
+    sawala kontena entry publish <schemaSlug> <slugOrId> [--locale <code>]
+    sawala kontena entry unpublish <schemaSlug> <slugOrId> [--locale <code>]
     sawala kontena entry delete <schemaSlug> <slugOrId> [--locale <code>] [-y]
 
-`<slugOrId>` is a ULID or a slug.
+`<slugOrId>` is a ULID or a slug. When a slug exists in several locales, the
+write commands stop and list them: pass `--locale` to choose one. `entry get`
+returns the `en` entry in that case. For a single schema, `entry get` takes no
+`slugOrId`, only `--locale`.
 
 ### The entry body is an envelope — not the field values
 
@@ -107,8 +107,10 @@ values and is wrapped into `{ data, status }` for you.
 On a collection schema, `(slug, locale)` must be unique — a duplicate is a 409.
 On a single schema, the same call upserts that locale's entry instead.
 
-`entry update` is a PUT replacement too: pull, edit, push. To change only the
-lifecycle use `publish` / `unpublish`, which do not resend the body and so
+On a collection schema, `entry update` merges: fields you leave out of `data`
+keep their value. On a single schema it replaces the whole entry of the body's
+`locale`, and makes it a draft unless you pass `--publish`: pull, edit, push. To
+change only the lifecycle of a collection entry use `publish` / `unpublish`, which do not resend the body and so
 cannot clobber field values.
 
 ## MCP equivalents

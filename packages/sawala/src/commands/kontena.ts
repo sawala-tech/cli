@@ -1,7 +1,6 @@
 import { Command } from 'commander'
 import {
   SAWALA_BRAND,
-  ApiError,
   apiFetch,
   loadContext,
   requireActiveOrg,
@@ -9,6 +8,19 @@ import {
   requireActiveProjectId,
 } from '@sawala/auth'
 import { confirmOrThrow, resolveInputPayload } from '../lib/io'
+import {
+  collectionPath,
+  fetchAll,
+  findEntryBySlug,
+  findSchemaBySlug,
+  isNotFound,
+  schemasPath,
+  singlePath,
+  withEntryPath,
+  withSchemaPath,
+  type EntryRow,
+  type SchemaRow,
+} from '../lib/kontena'
 
 /**
  * Kontena is the lightweight content service in the Sawala suite. It exposes
@@ -23,25 +35,6 @@ import { confirmOrThrow, resolveInputPayload } from '../lib/io'
  * `sawala project use <slug>` persists alongside the slug.
  */
 
-interface PaginationMeta {
-  limit: number
-  nextCursor: string | null
-  hasMore: boolean
-}
-
-interface SchemaRow {
-  id: string
-  documentId: string
-  slug: string
-  name: string
-  type: 'single' | 'collection'
-}
-
-interface SchemaListResponse {
-  data: SchemaRow[]
-  meta: { pagination: PaginationMeta }
-}
-
 interface SchemaGetResponse {
   id: string
   documentId: string
@@ -51,20 +44,6 @@ interface SchemaGetResponse {
   fields?: unknown[]
   locales?: string[]
   [k: string]: unknown
-}
-
-interface EntryRow {
-  id: string
-  documentId: string
-  slug: string | null
-  locale: string
-  status: 'draft' | 'published'
-  [k: string]: unknown
-}
-
-interface EntryListResponse {
-  data: EntryRow[]
-  meta: { pagination: PaginationMeta }
 }
 
 interface EntryGetResponse {
@@ -100,30 +79,20 @@ async function fetchSchemaType(
   projectId: string,
   schemaSlug: string,
 ): Promise<'single' | 'collection'> {
-  const base = `/cli/kontena/projects/${encodeURIComponent(projectId)}/schemas`
-
   // The schema-get route resolves ULIDs only, but the content routes this
   // guards resolve the schema by SLUG. So the argument that makes the write
-  // work is exactly the one that 404s here — without the fallback below, every
-  // `entry` subcommand is unusable. Mirrors `schema get`, except that the list
-  // rows already carry `type`, so no second GET is needed.
+  // work is exactly the one that 404s here. The list rows already carry
+  // `type`, so no second GET is needed.
   try {
     const schema = await apiFetch<SchemaGetResponse>(
       ctx,
-      `${base}/${encodeURIComponent(schemaSlug)}`,
+      `${schemasPath(projectId)}/${encodeURIComponent(schemaSlug)}`,
     )
     return assertSchemaType(schema.type, schemaSlug)
   } catch (err) {
-    if (!(err instanceof ApiError) || err.status !== 404) throw err
+    if (!isNotFound(err)) throw err
   }
-
-  const listResult = await apiFetch<SchemaListResponse>(ctx, `${base}?limit=100`)
-  const match = listResult.data.find((s) => s.slug === schemaSlug)
-  if (!match) {
-    const available = listResult.data.map((s) => s.slug).join(', ') || '(none)'
-    throw new Error(`Schema '${schemaSlug}' not found. Available slugs: ${available}.`)
-  }
-  return assertSchemaType(match.type, schemaSlug)
+  return assertSchemaType((await findSchemaBySlug(ctx, projectId, schemaSlug)).type, schemaSlug)
 }
 
 function assertSchemaType(t: string, schemaSlug: string): 'single' | 'collection' {
@@ -139,17 +108,14 @@ async function listSchemas(): Promise<void> {
   const activeProject = requireActiveProject(ctx, SAWALA_BRAND)
   const projectId = requireActiveProjectId(ctx, SAWALA_BRAND)
 
-  const result = await apiFetch<SchemaListResponse>(
-    ctx,
-    `/cli/kontena/projects/${encodeURIComponent(projectId)}/schemas?limit=100`,
-  )
+  const rows = await fetchAll<SchemaRow>(ctx, schemasPath(projectId))
 
-  if (result.data.length === 0) {
+  if (rows.length === 0) {
     process.stdout.write(`No schemas in '${activeProject}'.\n`)
     return
   }
 
-  for (const s of result.data) {
+  for (const s of rows) {
     process.stdout.write(`${s.slug.padEnd(24)} ${s.type.padEnd(12)} ${s.name}\n`)
   }
 }
@@ -176,40 +142,15 @@ export function createKontenaCommand(): Command {
 
   schema
     .command('get <slugOrId>')
-    .description(
-      'Fetch one schema by ULID or slug. Tries the ULID lookup first; ' +
-        'falls back to listing schemas and matching by slug on 404.',
-    )
+    .description('Fetch one schema by id or slug.')
     .action(async (slugOrId: string) => {
       const ctx = await loadContext(SAWALA_BRAND)
       requireActiveOrg(ctx, SAWALA_BRAND)
       requireActiveProject(ctx, SAWALA_BRAND)
       const projectId = requireActiveProjectId(ctx, SAWALA_BRAND)
 
-      const directPath = `/cli/kontena/projects/${encodeURIComponent(projectId)}/schemas/${encodeURIComponent(slugOrId)}`
-      try {
-        const result = await apiFetch<SchemaGetResponse>(ctx, directPath)
-        process.stdout.write(JSON.stringify(result, null, 2) + '\n')
-        return
-      } catch (err) {
-        if (!(err instanceof ApiError) || err.status !== 404) throw err
-      }
-
-      // Fallback: list and match by slug.
-      const listResult = await apiFetch<SchemaListResponse>(
-        ctx,
-        `/cli/kontena/projects/${encodeURIComponent(projectId)}/schemas?limit=100`,
-      )
-      const match = listResult.data.find((s) => s.slug === slugOrId)
-      if (!match) {
-        const available = listResult.data.map((s) => s.slug).join(', ') || '(none)'
-        throw new Error(
-          `Schema '${slugOrId}' not found. Available slugs: ${available}.`,
-        )
-      }
-      const result = await apiFetch<SchemaGetResponse>(
-        ctx,
-        `/cli/kontena/projects/${encodeURIComponent(projectId)}/schemas/${encodeURIComponent(match.id)}`,
+      const result = await withSchemaPath(ctx, projectId, slugOrId, (path) =>
+        apiFetch<SchemaGetResponse>(ctx, path),
       )
       process.stdout.write(JSON.stringify(result, null, 2) + '\n')
     })
@@ -236,7 +177,7 @@ export function createKontenaCommand(): Command {
         }
         const result = await apiFetch<unknown>(
           ctx,
-          `/cli/kontena/projects/${encodeURIComponent(projectId)}/schemas`,
+          schemasPath(projectId),
           { method: 'POST', body },
         )
         process.stdout.write(JSON.stringify(result, null, 2) + '\n')
@@ -245,7 +186,7 @@ export function createKontenaCommand(): Command {
 
   schema
     .command('update <slugOrId>')
-    .description('Update a schema. Body is treated as a PUT replacement.')
+    .description('Update a schema by id or slug. A `fields` list in the body replaces all existing fields.')
     .option('-f, --file <path>', "Read JSON body from path. Use '-' for stdin.")
     .option('-d, --data <json>', 'Inline JSON body.')
     .option('--dry-run', 'Validate and print the payload without writing.')
@@ -266,10 +207,8 @@ export function createKontenaCommand(): Command {
           )
           return
         }
-        const result = await apiFetch<unknown>(
-          ctx,
-          `/cli/kontena/projects/${encodeURIComponent(projectId)}/schemas/${encodeURIComponent(slugOrId)}`,
-          { method: 'PUT', body },
+        const result = await withSchemaPath(ctx, projectId, slugOrId, (path) =>
+          apiFetch<unknown>(ctx, path, { method: 'PUT', body }),
         )
         process.stdout.write(JSON.stringify(result, null, 2) + '\n')
       },
@@ -277,7 +216,7 @@ export function createKontenaCommand(): Command {
 
   schema
     .command('delete <slugOrId>')
-    .description('Delete a schema. Requires --yes or a TTY for confirmation.')
+    .description('Delete a schema by id or slug. Requires --yes or a TTY for confirmation.')
     .option('-y, --yes', 'Skip the confirmation prompt.')
     .action(async (slugOrId: string, opts: { yes?: boolean }) => {
       const ctx = await loadContext(SAWALA_BRAND)
@@ -290,10 +229,8 @@ export function createKontenaCommand(): Command {
           `Delete schema '${slugOrId}' in project '${activeProject}'?`,
         )
       }
-      const result = await apiFetch<unknown>(
-        ctx,
-        `/cli/kontena/projects/${encodeURIComponent(projectId)}/schemas/${encodeURIComponent(slugOrId)}`,
-        { method: 'DELETE' },
+      const result = await withSchemaPath(ctx, projectId, slugOrId, (path) =>
+        apiFetch<unknown>(ctx, path, { method: 'DELETE' }),
       )
       process.stdout.write(JSON.stringify(result, null, 2) + '\n')
     })
@@ -306,7 +243,7 @@ export function createKontenaCommand(): Command {
 
   entry
     .command('list <schemaSlug>')
-    .description('List entries of a collection schema.')
+    .description('List all entries of a schema.')
     .option('--locale <code>', 'Filter by locale code (e.g. `en`).')
     .option(
       '--state <preview|live>',
@@ -323,22 +260,17 @@ export function createKontenaCommand(): Command {
         requireActiveProject(ctx, SAWALA_BRAND)
         const projectId = requireActiveProjectId(ctx, SAWALA_BRAND)
 
-        const state = parseState(opts.state)
-        const params = new URLSearchParams()
-        params.set('publicationState', state)
-        if (opts.locale) params.set('locale', opts.locale)
+        const rows = await fetchAll<EntryRow>(ctx, collectionPath(projectId, schemaSlug), {
+          publicationState: parseState(opts.state),
+          ...(opts.locale ? { locale: opts.locale } : {}),
+        })
 
-        const result = await apiFetch<EntryListResponse>(
-          ctx,
-          `/cli/kontena/projects/${encodeURIComponent(projectId)}/content/collection/${encodeURIComponent(schemaSlug)}?${params.toString()}`,
-        )
-
-        if (result.data.length === 0) {
+        if (rows.length === 0) {
           process.stdout.write(`No entries in '${schemaSlug}'.\n`)
           return
         }
 
-        for (const e of result.data) {
+        for (const e of rows) {
           const label = e.slug ?? e.id
           process.stdout.write(`${label.padEnd(32)} ${e.locale.padEnd(6)} ${e.status}\n`)
         }
@@ -346,9 +278,15 @@ export function createKontenaCommand(): Command {
     )
 
   entry
-    .command('get <schemaSlug> <slugOrId>')
-    .description('Fetch one entry by ULID or slug.')
-    .option('--locale <code>', 'Locale code (e.g. `en`).')
+    .command('get <schemaSlug> [slugOrId]')
+    .description(
+      'Fetch one entry by id or slug. For a single-type schema, leave out slugOrId and pass --locale.',
+    )
+    .option(
+      '--locale <code>',
+      'Locale code. Required for a single-type schema, and to get an entry by id when its locale is ' +
+        'not `en`. If a slug exists in several locales, the default is `en`.',
+    )
     .option(
       '--state <preview|live>',
       'Publication state (preview includes drafts; live is published only).',
@@ -357,7 +295,7 @@ export function createKontenaCommand(): Command {
     .action(
       async (
         schemaSlug: string,
-        slugOrId: string,
+        slugOrId: string | undefined,
         opts: { locale?: string; state?: string },
       ) => {
         const ctx = await loadContext(SAWALA_BRAND)
@@ -370,11 +308,26 @@ export function createKontenaCommand(): Command {
         params.set('publicationState', state)
         if (opts.locale) params.set('locale', opts.locale)
 
-        const qs = params.toString()
-        const result = await apiFetch<EntryGetResponse>(
-          ctx,
-          `/cli/kontena/projects/${encodeURIComponent(projectId)}/content/collection/${encodeURIComponent(schemaSlug)}/${encodeURIComponent(slugOrId)}${qs ? `?${qs}` : ''}`,
-        )
+        if (!slugOrId && !opts.locale) {
+          throw new Error(
+            'Pass a slug or id for an entry of a collection schema, or --locale for a single-type schema.',
+          )
+        }
+        const path = slugOrId
+          ? `${collectionPath(projectId, schemaSlug)}/${encodeURIComponent(slugOrId)}`
+          : singlePath(projectId, schemaSlug)
+        const get = () => apiFetch<EntryGetResponse>(ctx, `${path}?${params.toString()}`)
+
+        let result: EntryGetResponse
+        try {
+          result = await get()
+        } catch (err) {
+          if (!isNotFound(err) || !slugOrId || opts.locale) throw err
+          // Without a locale the API looks only at `en`, so find the slug's own locale.
+          const { locale } = await findEntryBySlug(ctx, projectId, { schemaSlug, slugOrId })
+          params.set('locale', locale)
+          result = await get()
+        }
         process.stdout.write(JSON.stringify(result, null, 2) + '\n')
       },
     )
@@ -408,10 +361,11 @@ export function createKontenaCommand(): Command {
           return
         }
         const schemaType = await fetchSchemaType(ctx, projectId, schemaSlug)
-        const subpath = schemaType === 'single' ? 'single' : 'collection'
         const result = await apiFetch<unknown>(
           ctx,
-          `/cli/kontena/projects/${encodeURIComponent(projectId)}/content/${subpath}/${encodeURIComponent(schemaSlug)}`,
+          schemaType === 'single'
+            ? singlePath(projectId, schemaSlug)
+            : collectionPath(projectId, schemaSlug),
           { method: 'POST', body: payload },
         )
         process.stdout.write(JSON.stringify(result, null, 2) + '\n')
@@ -420,7 +374,11 @@ export function createKontenaCommand(): Command {
 
   entry
     .command('update <schemaSlug> <slugOrId>')
-    .description('Update a content entry. PUT replacement semantics.')
+    .description(
+      'Update a content entry by id or slug. In a collection schema, fields you leave out of `data` ' +
+        'keep their value. In a single-type schema, the body replaces the whole entry of its `locale`.',
+    )
+    .option('--locale <code>', 'Which entry to update, when the slug exists in several locales.')
     .option('-f, --file <path>', "Read JSON body from path. Use '-' for stdin.")
     .option('-d, --data <json>', 'Inline JSON body.')
     .option('--publish', "Also set status='published' in the same write.")
@@ -429,7 +387,7 @@ export function createKontenaCommand(): Command {
       async (
         schemaSlug: string,
         slugOrId: string,
-        opts: { file?: string; data?: string; publish?: boolean; dryRun?: boolean },
+        opts: { file?: string; data?: string; publish?: boolean; dryRun?: boolean; locale?: string },
       ) => {
         const ctx = await loadContext(SAWALA_BRAND)
         requireActiveOrg(ctx, SAWALA_BRAND)
@@ -438,6 +396,12 @@ export function createKontenaCommand(): Command {
 
         const payload = (await resolveInputPayload(opts)) as Record<string, unknown>
         if (opts.publish) payload.status = 'published'
+        const bodyLocale = typeof payload.locale === 'string' ? payload.locale : undefined
+        if (opts.locale && bodyLocale && opts.locale !== bodyLocale) {
+          throw new Error(
+            `--locale is '${opts.locale}' but the body has locale '${bodyLocale}'. Use the same one in both.`,
+          )
+        }
         if (opts.dryRun) {
           process.stdout.write(
             JSON.stringify({ wouldSend: { method: 'PUT', body: payload } }, null, 2) + '\n',
@@ -445,20 +409,29 @@ export function createKontenaCommand(): Command {
           return
         }
         const schemaType = await fetchSchemaType(ctx, projectId, schemaSlug)
-        const url =
+        const put = (path: string) =>
+          apiFetch<unknown>(ctx, path, { method: 'PUT', body: payload })
+        const result =
           schemaType === 'single'
-            ? `/cli/kontena/projects/${encodeURIComponent(projectId)}/content/single/${encodeURIComponent(schemaSlug)}`
-            : `/cli/kontena/projects/${encodeURIComponent(projectId)}/content/collection/${encodeURIComponent(schemaSlug)}/${encodeURIComponent(slugOrId)}`
-        const result = await apiFetch<unknown>(ctx, url, { method: 'PUT', body: payload })
+            ? await put(singlePath(projectId, schemaSlug))
+            : await withEntryPath(
+                ctx,
+                projectId,
+                { schemaSlug, slugOrId, locale: opts.locale ?? bodyLocale },
+                put,
+              )
         process.stdout.write(JSON.stringify(result, null, 2) + '\n')
       },
     )
 
   entry
     .command('delete <schemaSlug> <slugOrId>')
-    .description('Delete a content entry. Requires --yes or a TTY for confirmation.')
+    .description('Delete a content entry by id or slug. Requires --yes or a TTY for confirmation.')
     .option('-y, --yes', 'Skip the confirmation prompt.')
-    .option('--locale <code>', 'Locale to target (required for single-type schemas).')
+    .option(
+      '--locale <code>',
+      'Which entry to delete. Required for a single-type schema, or when the slug exists in several locales.',
+    )
     .action(
       async (
         schemaSlug: string,
@@ -474,12 +447,19 @@ export function createKontenaCommand(): Command {
           await confirmOrThrow(`Delete entry '${slugOrId}' from '${schemaSlug}'?`)
         }
         const schemaType = await fetchSchemaType(ctx, projectId, schemaSlug)
-        const url =
+        const del = (path: string) => apiFetch<unknown>(ctx, path, { method: 'DELETE' })
+        const result =
           schemaType === 'single'
-            ? `/cli/kontena/projects/${encodeURIComponent(projectId)}/content/single/${encodeURIComponent(schemaSlug)}` +
-              (opts.locale ? `?locale=${encodeURIComponent(opts.locale)}` : '')
-            : `/cli/kontena/projects/${encodeURIComponent(projectId)}/content/collection/${encodeURIComponent(schemaSlug)}/${encodeURIComponent(slugOrId)}`
-        const result = await apiFetch<unknown>(ctx, url, { method: 'DELETE' })
+            ? await del(
+                singlePath(projectId, schemaSlug) +
+                  (opts.locale ? `?locale=${encodeURIComponent(opts.locale)}` : ''),
+              )
+            : await withEntryPath(
+                ctx,
+                projectId,
+                { schemaSlug, slugOrId, locale: opts.locale },
+                del,
+              )
         process.stdout.write(JSON.stringify(result, null, 2) + '\n')
       },
     )
@@ -487,16 +467,18 @@ export function createKontenaCommand(): Command {
   entry
     .command('publish <schemaSlug> <slugOrId>')
     .description("Publish a draft collection entry (sets status='published').")
-    .action(async (schemaSlug: string, slugOrId: string) => {
+    .option('--locale <code>', 'Which entry to publish, when the slug exists in several locales.')
+    .action(async (schemaSlug: string, slugOrId: string, opts: { locale?: string }) => {
       const ctx = await loadContext(SAWALA_BRAND)
       requireActiveOrg(ctx, SAWALA_BRAND)
       requireActiveProject(ctx, SAWALA_BRAND)
       const projectId = requireActiveProjectId(ctx, SAWALA_BRAND)
 
-      const result = await apiFetch<unknown>(
+      const result = await withEntryPath(
         ctx,
-        `/cli/kontena/projects/${encodeURIComponent(projectId)}/content/collection/${encodeURIComponent(schemaSlug)}/${encodeURIComponent(slugOrId)}`,
-        { method: 'PUT', body: { status: 'published' } },
+        projectId,
+        { schemaSlug, slugOrId, locale: opts.locale },
+        (path) => apiFetch<unknown>(ctx, path, { method: 'PUT', body: { status: 'published' } }),
       )
       process.stdout.write(JSON.stringify(result, null, 2) + '\n')
     })
@@ -504,16 +486,18 @@ export function createKontenaCommand(): Command {
   entry
     .command('unpublish <schemaSlug> <slugOrId>')
     .description("Unpublish a collection entry (sets status='draft').")
-    .action(async (schemaSlug: string, slugOrId: string) => {
+    .option('--locale <code>', 'Which entry to unpublish, when the slug exists in several locales.')
+    .action(async (schemaSlug: string, slugOrId: string, opts: { locale?: string }) => {
       const ctx = await loadContext(SAWALA_BRAND)
       requireActiveOrg(ctx, SAWALA_BRAND)
       requireActiveProject(ctx, SAWALA_BRAND)
       const projectId = requireActiveProjectId(ctx, SAWALA_BRAND)
 
-      const result = await apiFetch<unknown>(
+      const result = await withEntryPath(
         ctx,
-        `/cli/kontena/projects/${encodeURIComponent(projectId)}/content/collection/${encodeURIComponent(schemaSlug)}/${encodeURIComponent(slugOrId)}`,
-        { method: 'PUT', body: { status: 'draft' } },
+        projectId,
+        { schemaSlug, slugOrId, locale: opts.locale },
+        (path) => apiFetch<unknown>(ctx, path, { method: 'PUT', body: { status: 'draft' } }),
       )
       process.stdout.write(JSON.stringify(result, null, 2) + '\n')
     })
