@@ -1,6 +1,6 @@
 {
   "name": "@sawala/mcp-tools",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Sawala's MCP tools, shared by @sawala/mcp and the hosted server.",
   "license": "MIT",
   "repository": {

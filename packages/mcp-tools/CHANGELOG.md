@@ -1,5 +1,11 @@
 # @sawala/mcp-tools
 
+## 0.2.1
+
+### Patch Changes
+
+- f6875f2: `sawala_formulir_get_submission` no longer returns the visitor's IP address and browser details (`ip` and `userAgent`), so they aren't sent to your AI app. The answers and all other fields stay the same. You can still see both values in the Formulir dashboard and API.
+
 ## 0.2.0
 
 ### Minor Changes
