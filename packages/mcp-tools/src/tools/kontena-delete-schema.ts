@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { withSchemaPath } from '../lib/kontena-schema'
 import type { ToolContext } from '../context'
 import { zodParser, type ToolDefinition, type ToolInputSchema } from '../types'
 
@@ -52,9 +53,8 @@ export const kontenaDeleteSchemaTool: ToolDefinition<Input> = {
         'No active project id. Run `sawala project use <slug>` in a terminal to refresh, then retry.',
       )
     }
-    return await ctx.api<unknown>(
-      `/cli/kontena/projects/${encodeURIComponent(ctx.activeProjectId)}/schemas/${encodeURIComponent(input.slugOrId)}`,
-      { method: 'DELETE' },
+    return await withSchemaPath(ctx, ctx.activeProjectId, input.slugOrId, (path) =>
+      ctx.api<unknown>(path, { method: 'DELETE' }),
     )
   },
 }
