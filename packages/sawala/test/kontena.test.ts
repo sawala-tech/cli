@@ -248,7 +248,7 @@ describe('sawala kontena entry list', () => {
     cap.restore()
     const [url1] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url1).toBe(
-      `${API_BASE}/cli/kontena/projects/${PROJECT_ID}/content/collection/posts?publicationState=live`,
+      `${API_BASE}/cli/kontena/projects/${PROJECT_ID}/content/collection/posts?publicationState=live&limit=100`,
     )
 
     fetchMock.mockClear()
@@ -268,7 +268,7 @@ describe('sawala kontena entry list', () => {
     cap2.restore()
     const [url2] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url2).toBe(
-      `${API_BASE}/cli/kontena/projects/${PROJECT_ID}/content/collection/posts?publicationState=preview&locale=en`,
+      `${API_BASE}/cli/kontena/projects/${PROJECT_ID}/content/collection/posts?publicationState=preview&locale=en&limit=100`,
     )
   })
 

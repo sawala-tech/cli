@@ -57,9 +57,12 @@ token format works for both `sawala` and `kodena`.
 | --- | --- |
 | `sawala kontena list` | Shortcut for `sawala kontena schema list`. |
 | `sawala kontena schema list` | List content schemas in the active project. |
-| `sawala kontena schema get <slugOrId>` | Show one schema. Tries the ULID path first; falls back to listing and matching by slug. |
-| `sawala kontena entry list <schemaSlug>` | List entries for a collection schema. Flags: `--locale <code>`, `--state preview\|live` (default `live`). `preview` includes drafts; `live` is published-only. |
-| `sawala kontena entry get <schemaSlug> <slugOrId>` | Show one entry. Same `--locale` / `--state` flags. |
+| `sawala kontena schema get <slugOrId>` | Show one schema. |
+| `sawala kontena schema create\|update\|delete` | Change schemas. `update` and `delete` take an id or a slug. |
+| `sawala kontena entry list <schemaSlug>` | List all entries of a schema. Flags: `--locale <code>`, `--state preview\|live` (default `live`). `preview` includes drafts; `live` is published-only. |
+| `sawala kontena entry get <schemaSlug> [slugOrId]` | Show one entry. Same `--locale` / `--state` flags. For a single-type schema, leave out `slugOrId` and pass `--locale`. |
+| `sawala kontena entry create <schemaSlug>` | Create an entry from `--file` or `--data`. |
+| `sawala kontena entry update\|publish\|unpublish\|delete <schemaSlug> <slugOrId>` | Change one entry, by id or slug. If the slug exists in several locales, pass `--locale <code>`. |
 
 ### Formulir (forms + submissions)
 
