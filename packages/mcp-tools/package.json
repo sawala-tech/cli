@@ -1,0 +1,24 @@
+{
+  "name": "@sawala/mcp-tools",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Sawala's MCP tools, shared by @sawala/mcp and the hosted server.",
+  "license": "MIT",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.src.json && tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@sawala/auth": "*",
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0"
+  }
+}

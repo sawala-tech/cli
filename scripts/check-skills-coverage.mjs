@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SKILLS_DIR = join(ROOT, '.agents', 'skills')
 
-const MCP_PACKAGES = ['sawala-mcp', 'kodena-mcp']
+const MCP_PACKAGES = ['mcp-tools', 'kodena-mcp']
 const CLI_PACKAGES = ['sawala', 'kodena']
 
 // Agent Skills spec limits.

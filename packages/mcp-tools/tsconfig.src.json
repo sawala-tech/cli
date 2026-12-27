@@ -1,0 +1,11 @@
+{
+  // The hosted server runs these tools on Cloudflare Workers, so src/ is also
+  // checked without Node's types: a Node import or `process` fails here.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": [],
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["src/**/*"]
+}

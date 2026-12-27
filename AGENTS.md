@@ -28,6 +28,7 @@ Skip a changeset only for changes with no published effect: tests, docs, CI, or 
 | `packages/kodena` | `@sawala/kodena` | The **Kodena deploy CLI** (`kodena deploy`, scripts, domains, logs). Deployment, not platform CRUD. |
 | `packages/sawala-auth` | `@sawala/auth` | Shared credentials/context + `apiFetch`. Consumed by both CLIs. |
 | `packages/sawala-mcp`, `packages/kodena-mcp` | `@sawala/mcp`, `@sawala/kodena-mcp` | MCP servers mirroring the respective CLI surfaces. |
+| `packages/mcp-tools` | `@sawala/mcp-tools` | The tools that `@sawala/mcp` serves, one file per tool. Shared with the hosted server in `sawala-cloud-core`, so no Node imports. Private: bundled into `@sawala/mcp`, not published. |
 
 Note: `sawala-cloud-core`'s `AGENTS.md` ("Adding a CLI/MCP-only CRUD endpoint") says to build the command in `cli/packages/kodena`. **That wording is stale** — new platform CRUD commands go in `packages/sawala`, next to the `datana`/`kontena` precedent. `packages/kodena` is the deploy CLI.
 
