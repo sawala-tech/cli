@@ -45,6 +45,7 @@ Never hand-edit the generated "Version Packages" PR.
 | `packages/kodena` | `@sawala/kodena` | the deploy CLI (`kodena …`) |
 | `packages/sawala-auth` | `@sawala/auth` | shared credentials, context, `apiFetch` |
 | `packages/sawala-mcp` | `@sawala/mcp` | MCP server mirroring `@sawala/cli` |
+| `packages/mcp-tools` | `@sawala/mcp-tools` | The tools `@sawala/mcp` serves; add or edit Sawala MCP tools here, not in `sawala-mcp` |
 | `packages/kodena-mcp` | `@sawala/kodena-mcp` | MCP server mirroring `@sawala/kodena` |
 
 New platform CRUD goes in **`packages/sawala`**, next to the `datana`/`kontena`

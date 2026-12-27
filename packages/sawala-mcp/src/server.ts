@@ -5,10 +5,10 @@ import {
   ListToolsRequestSchema,
   McpError,
 } from '@modelcontextprotocol/sdk/types.js'
-import { loadContext } from './lib/auth'
+import { ALL_TOOLS, TOOLS_BY_NAME } from '@sawala/mcp-tools'
+import { loadToolContext } from './lib/context'
 import { SawalaErrorCode, toMcpError } from './lib/errors'
 import { logger } from './lib/logger'
-import { ALL_TOOLS, TOOLS_BY_NAME } from './tools'
 import pkg from '../package.json'
 
 const HELP_TEXT = [
@@ -67,7 +67,7 @@ export async function callToolHandler(request: {
 
   try {
     const parsed = tool.parseInput(args ?? {})
-    const ctx = await loadContext()
+    const ctx = await loadToolContext()
     const result = await tool.handle(parsed, ctx)
     return {
       content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
