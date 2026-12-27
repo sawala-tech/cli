@@ -1,15 +1,38 @@
 {
   "name": "@sawala/mcp-tools",
-  "version": "0.0.1",
-  "private": true,
+  "version": "0.1.0",
   "description": "Sawala's MCP tools, shared by @sawala/mcp and the hosted server.",
   "license": "MIT",
-  "main": "src/index.ts",
-  "types": "src/index.ts",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sawala-tech/cli.git",
+    "directory": "packages/mcp-tools"
+  },
+  "homepage": "https://github.com/sawala-tech/cli/tree/main/packages/mcp-tools#readme",
+  "bugs": {
+    "url": "https://github.com/sawala-tech/cli/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
   "engines": {
     "node": ">=20"
   },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
+    "build": "node esbuild.config.mjs && tsc -p tsconfig.build.json",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.src.json && tsc --noEmit"
   },
@@ -18,6 +41,7 @@
   },
   "devDependencies": {
     "@sawala/auth": "*",
+    "esbuild": "^0.20.0",
     "typescript": "^5.5.0",
     "vitest": "^2.0.0"
   }

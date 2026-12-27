@@ -18,6 +18,10 @@ Add one file per change under `.changeset/<kebab-slug>.md`:
 
 Bump choice: `patch` = bug fix, no new surface. `minor` = new command, flag, or behaviour. `major` = a break (a removed/renamed command, a changed default). List every package the change affects — a change spanning `@sawala/kodena` and `@sawala/kodena-mcp` names both, each with its own bump.
 
+**Changing a tool in `packages/mcp-tools`?** Name both `@sawala/mcp-tools` and `@sawala/mcp` in the changeset. `@sawala/mcp` has the tools built into it, and changesets doesn't see that link, so without its own bump its users never get the change.
+
+**Adding a new published package?** The release workflow can't publish a package's first version, because npm only accepts a trusted publisher for a package that already exists. Publish the first version by hand from the pull request branch, add the trusted publisher on npm, and only then merge. If you merge first, the release job fails.
+
 Skip a changeset only for changes with no published effect: tests, docs, CI, or this file.
 
 ## Package map — pick the right one
@@ -28,7 +32,7 @@ Skip a changeset only for changes with no published effect: tests, docs, CI, or 
 | `packages/kodena` | `@sawala/kodena` | The **Kodena deploy CLI** (`kodena deploy`, scripts, domains, logs). Deployment, not platform CRUD. |
 | `packages/sawala-auth` | `@sawala/auth` | Shared credentials/context + `apiFetch`. Consumed by both CLIs. |
 | `packages/sawala-mcp`, `packages/kodena-mcp` | `@sawala/mcp`, `@sawala/kodena-mcp` | MCP servers mirroring the respective CLI surfaces. |
-| `packages/mcp-tools` | `@sawala/mcp-tools` | The tools that `@sawala/mcp` serves, one file per tool. Shared with the hosted server in `sawala-cloud-core`, so no Node imports. Private: bundled into `@sawala/mcp`, not published. |
+| `packages/mcp-tools` | `@sawala/mcp-tools` | The tools that `@sawala/mcp` serves, one file per tool. Shared with the hosted server in `sawala-cloud-core`, so no Node imports. |
 
 Note: `sawala-cloud-core`'s `AGENTS.md` ("Adding a CLI/MCP-only CRUD endpoint") says to build the command in `cli/packages/kodena`. **That wording is stale** — new platform CRUD commands go in `packages/sawala`, next to the `datana`/`kontena` precedent. `packages/kodena` is the deploy CLI.
 

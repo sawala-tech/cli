@@ -1,0 +1,12 @@
+{
+  // Writes the .d.ts files that go to npm. esbuild writes the JavaScript.
+  "extends": "./tsconfig.src.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "sourceMap": false,
+    "rootDir": "src",
+    "outDir": "dist"
+  }
+}
