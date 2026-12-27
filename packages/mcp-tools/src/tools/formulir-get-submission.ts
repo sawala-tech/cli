@@ -25,6 +25,8 @@ interface SubmissionRow {
   updatedAt: string
   createdByUserId: string | null
   createdByUserName: string | null
+  ip?: string | null
+  userAgent?: string | null
   [k: string]: unknown
 }
 
@@ -97,8 +99,11 @@ export const formulirGetSubmissionTool: ToolDefinition<Input> = {
     }
     const projectId = ctx.activeProjectId
     const formId = await resolveFormId(ctx, projectId, input.formSlugOrId)
-    return await ctx.api<SubmissionRow>(
+    const submission = await ctx.api<SubmissionRow>(
       `/cli/formulir/projects/${encodeURIComponent(projectId)}/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(input.submissionId)}`,
     )
+    // The visitor didn't type these into the form, so they don't go to the AI app.
+    const { ip: _ip, userAgent: _userAgent, ...rest } = submission
+    return rest
   },
 }

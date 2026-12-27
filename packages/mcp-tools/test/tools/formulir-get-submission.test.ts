@@ -48,13 +48,15 @@ const SUBMISSION = {
   data: { name: 'Alice', email: 'a@example.com' },
   createdByUserId: null,
   createdByUserName: null,
-  ip: null,
-  userAgent: null,
+  ip: '203.0.113.7',
+  userAgent: 'Mozilla/5.0',
   createdAt: '2026-05-10T00:00:00Z',
   updatedAt: '2026-05-10T00:00:00Z',
   lastEditedByUserId: null,
   lastEditedByUserName: null,
 }
+
+const { ip: _ip, userAgent: _userAgent, ...WITHOUT_VISITOR_DETAILS } = SUBMISSION
 
 describe('sawala_formulir_get_submission', () => {
   it('resolves the form by ULID then fetches the submission', async () => {
@@ -76,7 +78,22 @@ describe('sawala_formulir_get_submission', () => {
     expect(lastCall[0]).toBe(
       `https://api.sawala.cloud/cli/formulir/projects/proj_01abc/forms/${FORM.id}/submissions/sub_01XYZ`,
     )
-    expect(out).toEqual(SUBMISSION)
+    expect(out).toEqual(WITHOUT_VISITOR_DETAILS)
+  })
+
+  it("leaves out the visitor's IP address and browser", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => jsonResponse(url.includes('/submissions/') ? SUBMISSION : FORM)),
+    )
+
+    const out = await formulirGetSubmissionTool.handle(
+      { formSlugOrId: FORM.id, submissionId: 'sub_01XYZ' },
+      baseCtx,
+    )
+    expect(out).not.toHaveProperty('ip')
+    expect(out).not.toHaveProperty('userAgent')
+    expect(out).toHaveProperty('data', SUBMISSION.data)
   })
 
   it('resolves the form by slug (404 → list fallback) then fetches submission', async () => {
@@ -102,7 +119,7 @@ describe('sawala_formulir_get_submission', () => {
       baseCtx,
     )
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(out).toEqual(SUBMISSION)
+    expect(out).toEqual(WITHOUT_VISITOR_DETAILS)
   })
 
   it('throws when activeProjectId is null', async () => {
