@@ -32,3 +32,23 @@ describe('tool groups', () => {
     ])
   })
 })
+
+// What Claude's directory checks, for the tools the hosted server serves.
+describe('directory rules', () => {
+  const hosted = toolsInGroups(['kontena', 'formulir', 'berkasna'])
+
+  it.each(hosted.map((tool) => [tool.name, tool] as const))('%s has a title and the right label', (name, tool) => {
+    const reads = /_(list|get)_/.test(name)
+    expect(tool.annotations.title).toBeTruthy()
+    expect(tool.annotations.readOnlyHint).toBe(reads)
+    // Creating a schema only adds something. Every other write can change or remove what is there.
+    const onlyAdds = name === 'sawala_kontena_create_schema'
+    expect(tool.annotations.destructiveHint ?? false).toBe(!reads && !onlyAdds)
+  })
+
+  it('describes the tools without terms that fit only a terminal', () => {
+    for (const tool of hosted) {
+      expect(JSON.stringify([tool.description, tool.inputSchema]), tool.name).not.toMatch(/\bactive (org|project)|CLI|ULID|HTTP/i)
+    }
+  })
+})

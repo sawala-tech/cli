@@ -33,7 +33,7 @@ const inputSchema: ToolInputSchema = {
   properties: {
     slugOrId: {
       type: 'string',
-      description: 'Form ULID or human-readable slug.',
+      description: 'Form id or slug.',
     },
   },
   required: ['slugOrId'],
@@ -44,13 +44,13 @@ export const formulirGetFormTool: ToolDefinition<Input> = {
   name: 'sawala_formulir_get_form',
   group: 'formulir',
   description:
-    'Fetch one Formulir form by ULID or slug. Formulir is the form-builder + ' +
-    'submissions service in the Sawala suite: a form defines the fields and ' +
-    'settings users fill in. The Formulir API only resolves forms by id ' +
-    'server-side, so this tool tries the ULID lookup first and, on 404, falls ' +
-    'back to listing forms and matching by slug.',
+    'Get one Formulir form by id or slug, with its fields and settings.',
   inputSchema,
-  annotations: { title: 'Get Formulir form', readOnlyHint: true },
+  annotations: {
+    title: 'Get Formulir form',
+    readOnlyHint: true,
+    openWorldHint: false,
+  },
   parseInput: zodParser(inputZod),
   async handle(input: Input, ctx: ToolContext) {
     if (!ctx.activeProjectId) {

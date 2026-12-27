@@ -36,7 +36,7 @@ describe('sawala_kontena_list_entries', () => {
     await kontenaListEntriesTool.handle({ schemaSlug: 'posts' }, baseCtx)
     const [url] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe(
-      'https://api.sawala.cloud/cli/kontena/projects/proj_01abc/content/collection/posts?publicationState=live',
+      'https://api.sawala.cloud/cli/kontena/projects/proj_01abc/content/collection/posts?publicationState=live&limit=25',
     )
   })
 
@@ -62,7 +62,7 @@ describe('sawala_kontena_list_entries', () => {
     )
     const [url] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe(
-      'https://api.sawala.cloud/cli/kontena/projects/proj_01abc/content/collection/posts?publicationState=preview&locale=en',
+      'https://api.sawala.cloud/cli/kontena/projects/proj_01abc/content/collection/posts?publicationState=preview&locale=en&limit=25',
     )
     expect(out).toMatchObject({
       activeOrg: 'acme',
@@ -87,5 +87,15 @@ describe('sawala_kontena_list_entries', () => {
         { ...baseCtx, activeProjectId: null },
       ),
     ).rejects.toThrow(/No active project id/)
+  })
+
+  it('searches and asks for the next page', async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ data: [], meta: { pagination: { limit: 5, nextCursor: null, hasMore: false } } }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await kontenaListEntriesTool.handle({ schemaSlug: 'posts', search: 'a b', limit: 5, cursor: 'c1' }, baseCtx)
+    const [url] = fetchMock.mock.calls[0] as unknown as [string]
+    expect(url).toContain('/content/collection/posts?publicationState=live&q=a+b&limit=5&cursor=c1')
   })
 })

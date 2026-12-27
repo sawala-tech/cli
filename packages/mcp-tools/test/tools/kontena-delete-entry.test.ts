@@ -72,4 +72,11 @@ describe('sawala_kontena_delete_entry', () => {
       kontenaDeleteEntryTool.parseInput({ schemaSlug: 'posts', slugOrId: 'hello' }),
     ).toThrow()
   })
+
+  it('refuses a collection schema without slugOrId, before writing', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ id: 'sch_1', slug: 'posts', type: 'collection' }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(kontenaDeleteEntryTool.handle({ schemaSlug: 'posts', confirm: true }, baseCtx)).rejects.toThrow(/slugOrId/)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
 })

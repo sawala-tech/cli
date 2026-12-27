@@ -42,9 +42,9 @@ describe('sawala_kontena_publish_entry', () => {
     expect(JSON.parse(init.body as string)).toEqual({ status: 'published' })
   })
 
-  it('advertises idempotent + non-destructive hints', () => {
+  it('is idempotent, and labelled as changing data', () => {
     expect(kontenaPublishEntryTool.annotations.idempotentHint).toBe(true)
-    expect(kontenaPublishEntryTool.annotations.destructiveHint).toBe(false)
+    expect(kontenaPublishEntryTool.annotations.destructiveHint).toBe(true)
   })
 })
 

@@ -48,7 +48,18 @@ describe('sawala_kontena_list_schemas', () => {
       activeOrg: 'acme',
       activeProject: 'blog',
       schemas: [{ slug: 'posts', name: 'Posts', type: 'collection' }],
+      pagination: { limit: 100, nextCursor: null, hasMore: false },
     })
+  })
+
+  it('asks for the next page', async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ data: [], meta: { pagination: { limit: 10, nextCursor: null, hasMore: false } } }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await kontenaListSchemasTool.handle({ limit: 10, cursor: 'c1' }, baseCtx)
+    const [url] = fetchMock.mock.calls[0] as unknown as [string]
+    expect(url).toContain('/schemas?limit=10&cursor=c1')
   })
 
   it('throws a clear error when activeProjectId is null', async () => {

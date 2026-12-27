@@ -53,8 +53,7 @@ const inputSchema: ToolInputSchema = {
     projectId: {
       type: 'string',
       description:
-        'Optional project filter. By default this tool returns assets across ' +
-        'the entire active org; pass an explicit project id to scope down.',
+        'Only files of this project id. By default, the files of the whole organization are listed.',
     },
   },
   additionalProperties: false,
@@ -70,16 +69,15 @@ export const berkasnaListAssetsTool: ToolDefinition<Input> = {
   name: 'sawala_berkasna_list_assets',
   group: 'berkasna',
   description:
-    'List Berkasna assets in the active org. In Sawala, an *asset* is an ' +
-    'uploaded file (image, PDF, video, audio, etc.) tracked by Berkasna, the ' +
-    'file/media metadata service. This tool returns *metadata only* — it does ' +
-    'NOT download bytes. To fetch an asset\'s actual content, GET its ' +
-    '`url` (served from https://berkasna.sawala.cloud). Berkasna ' +
-    'routes are org-scoped; the active project from the CLI context is sent ' +
-    'as a header but is NOT used as a filter unless you pass `projectId` ' +
-    'explicitly.',
+    "List the files an organization stores in Berkasna, Sawala's file storage, with their name, type, " +
+    "size and `url`. It doesn't return the files' content. Returns 25 per page by default; " +
+    '`pagination.nextCursor` gets the next page.',
   inputSchema,
-  annotations: { title: 'List Berkasna assets', readOnlyHint: true },
+  annotations: {
+    title: 'List Berkasna assets',
+    readOnlyHint: true,
+    openWorldHint: false,
+  },
   parseInput: zodParser(inputZod),
   async handle(input: Input, ctx: ToolContext) {
     const limit = input.limit ?? 25

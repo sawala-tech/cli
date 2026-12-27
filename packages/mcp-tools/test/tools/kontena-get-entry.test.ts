@@ -77,4 +77,16 @@ describe('sawala_kontena_get_entry', () => {
       ),
     ).rejects.toThrow(/No active project id/)
   })
+
+  it('reads the entry of a single schema by locale', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ id: 'e', slug: null, locale: 'id', data: {} }))
+    vi.stubGlobal('fetch', fetchMock)
+    await kontenaGetEntryTool.handle({ schemaSlug: 'home', locale: 'id' }, baseCtx)
+    const [url] = fetchMock.mock.calls[0] as unknown as [string]
+    expect(url).toContain('/content/single/home?publicationState=live&locale=id')
+  })
+
+  it('says what is missing when neither slugOrId nor locale is given', async () => {
+    await expect(kontenaGetEntryTool.handle({ schemaSlug: 'home' }, baseCtx)).rejects.toThrow(/slugOrId.*locale/)
+  })
 })

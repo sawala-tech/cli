@@ -23,9 +23,8 @@ const inputSchema: ToolInputSchema = {
     entry: {
       type: 'object',
       description:
-        'Entry body. Required: `locale`, `data`. Optional: `slug` (collection types only, auto-derived if omitted), ' +
-        '`status` (`draft` or `published`; defaults to `draft`), `publishedAt` (ISO 8601). ' +
-        'For single-type schemas this is an upsert per locale.',
+        'Required: `locale` (e.g. `en` or `id`), `data` (values by field name), and `slug` for a collection schema. ' +
+        'Optional: `status` (`draft` or `published`; default `draft`) and `publishedAt` (ISO 8601).',
     },
     publish: {
       type: 'boolean',
@@ -42,11 +41,17 @@ export const kontenaCreateEntryTool: ToolDefinition<Input> = {
   name: 'sawala_kontena_create_entry',
   group: 'kontena',
   description:
-    'Create a Kontena content entry in the active project. Transparently fetches the schema first to route ' +
-    'single vs collection — callers think in terms of schemas, not in wire-protocol variants. Single-type ' +
-    'schemas upsert per locale; collection schemas enforce `(slug, locale)` uniqueness and 409 on duplicates.',
+    'Create a Kontena entry, as a draft unless `publish` is true. In a collection schema, an entry ' +
+    'with the same slug and locale fails with 409. In a single schema, this replaces the existing ' +
+    'entry of that locale.',
   inputSchema,
-  annotations: { title: 'Create Kontena entry', readOnlyHint: false },
+  annotations: {
+    title: 'Create Kontena entry',
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
   parseInput: zodParser(inputZod),
   async handle(input: Input, ctx: ToolContext) {
     if (!ctx.activeProjectId) {

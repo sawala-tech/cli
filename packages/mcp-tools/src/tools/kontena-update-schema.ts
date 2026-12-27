@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { SCHEMA_BODY_PROPERTIES } from '../lib/kontena-schema-body'
 import { withSchemaPath } from '../lib/kontena-schema'
 import type { ToolContext } from '../context'
 import { zodParser, type ToolDefinition, type ToolInputSchema } from '../types'
@@ -12,18 +13,29 @@ const inputZod = z
 
 type Input = z.infer<typeof inputZod>
 
+// A schema's type can't change after it is created.
+const { type: _type, ...editable } = SCHEMA_BODY_PROPERTIES
+const PATCH_PROPERTIES = {
+  ...editable,
+  staticExport: { type: 'boolean', description: 'Write static JSON files when an entry is published.' },
+  indexFields: {
+    type: 'array',
+    items: { type: 'string' },
+    description: 'Names of the fields to include in the static index file.',
+  },
+}
+
 const inputSchema: ToolInputSchema = {
   type: 'object',
   properties: {
     slugOrId: {
       type: 'string',
-      description: 'Schema ULID or human-readable slug to update.',
+      description: 'Schema id or slug to update.',
     },
     patch: {
       type: 'object',
-      description:
-        'Partial-of-create body. Any subset of `name`, `slug`, `type`, `fields`, `locales`, ' +
-        '`staticExport`, `indexFields`. The backend treats the request as PUT replacement semantics.',
+      description: 'The properties to change.',
+      properties: PATCH_PROPERTIES,
     },
   },
   required: ['slugOrId', 'patch'],
@@ -34,11 +46,16 @@ export const kontenaUpdateSchemaTool: ToolDefinition<Input> = {
   name: 'sawala_kontena_update_schema',
   group: 'kontena',
   description:
-    'Update an existing Kontena content schema. PUT semantics — provide the new shape (subset is OK). ' +
-    'Returns the updated row. 404 if the schema does not exist; 409 on slug collisions. ' +
-    'Requires admin role on the active org.',
+    'Change a Kontena content schema and return it. Only the properties in `patch` change, but ' +
+    '`fields` replaces the whole field list, so a field left out is removed from the schema.',
   inputSchema,
-  annotations: { title: 'Update Kontena schema', readOnlyHint: false, idempotentHint: true },
+  annotations: {
+    title: 'Update Kontena schema',
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
   parseInput: zodParser(inputZod),
   async handle(input: Input, ctx: ToolContext) {
     if (!ctx.activeProjectId) {

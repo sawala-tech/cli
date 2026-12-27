@@ -66,4 +66,11 @@ describe('sawala_kontena_update_entry', () => {
       'https://api.sawala.cloud/cli/kontena/projects/proj_01abc/content/single/site-settings',
     )
   })
+
+  it('refuses a collection schema without slugOrId, before writing', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ id: 'sch_1', slug: 'posts', type: 'collection' }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(kontenaUpdateEntryTool.handle({ schemaSlug: 'posts', patch: {} }, baseCtx)).rejects.toThrow(/slugOrId/)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
 })

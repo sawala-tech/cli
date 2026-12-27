@@ -30,7 +30,7 @@ const inputSchema: ToolInputSchema = {
   properties: {
     id: {
       type: 'string',
-      description: 'Asset ULID. Berkasna assets are identified by id only (no slug).',
+      description: 'File id.',
     },
   },
   required: ['id'],
@@ -41,13 +41,14 @@ export const berkasnaGetAssetTool: ToolDefinition<Input> = {
   name: 'sawala_berkasna_get_asset',
   group: 'berkasna',
   description:
-    'Fetch one Berkasna asset by ULID. In Sawala, an *asset* is an uploaded ' +
-    'file (image, PDF, video, audio, etc.) tracked by Berkasna, the file/media ' +
-    'metadata service. This tool returns *metadata only* — it does NOT download ' +
-    "bytes. To fetch the actual content, GET the asset's `url` (served " +
-    'from https://berkasna.sawala.cloud).',
+    "Get the details of one file in Berkasna, Sawala's file storage: name, type, size and `url`. It " +
+    "doesn't return the file's content.",
   inputSchema,
-  annotations: { title: 'Get Berkasna asset', readOnlyHint: true },
+  annotations: {
+    title: 'Get Berkasna asset',
+    readOnlyHint: true,
+    openWorldHint: false,
+  },
   parseInput: zodParser(inputZod),
   async handle(input: Input, ctx: ToolContext) {
     return await ctx.api<AssetRow>(

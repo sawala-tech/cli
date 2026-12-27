@@ -40,7 +40,7 @@ const FORM = {
 }
 
 describe('sawala_formulir_list_submissions', () => {
-  it('defaults limit to 50 and omits other params when not supplied', async () => {
+  it('defaults limit to 25 and omits other params when not supplied', async () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (url.endsWith(`/forms/${FORM.id}`)) return jsonResponse(FORM)
       if (url.includes('/submissions')) {
@@ -61,7 +61,7 @@ describe('sawala_formulir_list_submissions', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     const submissionsCall = fetchMock.mock.calls[1] as unknown as [string, RequestInit]
     expect(submissionsCall[0]).toBe(
-      `https://api.sawala.cloud/cli/formulir/projects/proj_01abc/forms/${FORM.id}/submissions?limit=50`,
+      `https://api.sawala.cloud/cli/formulir/projects/proj_01abc/forms/${FORM.id}/submissions?limit=25`,
     )
     expect(out).toMatchObject({
       activeOrg: 'acme',

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { withEntryPath } from '../lib/kontena-entry'
 import type { ToolContext } from '../context'
 import { zodParser, type ToolDefinition, type ToolInputSchema } from '../types'
 
@@ -6,6 +7,7 @@ const inputZod = z
   .object({
     schemaSlug: z.string().min(1),
     slugOrId: z.string().min(1),
+    locale: z.string().min(1).optional(),
   })
   .strict()
 
@@ -20,7 +22,11 @@ const inputSchema: ToolInputSchema = {
     },
     slugOrId: {
       type: 'string',
-      description: 'Entry ULID or slug to unpublish.',
+      description: 'Entry id or slug to unpublish.',
+    },
+    locale: {
+      type: 'string',
+      description: 'Needed only when the same slug exists in several locales.',
     },
   },
   required: ['schemaSlug', 'slugOrId'],
@@ -31,14 +37,15 @@ export const kontenaUnpublishEntryTool: ToolDefinition<Input> = {
   name: 'sawala_kontena_unpublish_entry',
   group: 'kontena',
   description:
-    "Unpublish a Kontena collection entry (sets `status='draft'`). Idempotent. v1 supports collection " +
-    'schemas only; for single-type schemas use `sawala_kontena_update_entry`.',
+    'Turn a published entry of a Kontena collection schema back into a draft, so websites that read ' +
+    'this content stop showing it.',
   inputSchema,
   annotations: {
     title: 'Unpublish Kontena entry',
     readOnlyHint: false,
-    destructiveHint: false,
+    destructiveHint: true,
     idempotentHint: true,
+    openWorldHint: false,
   },
   parseInput: zodParser(inputZod),
   async handle(input: Input, ctx: ToolContext) {
@@ -47,9 +54,8 @@ export const kontenaUnpublishEntryTool: ToolDefinition<Input> = {
         'No active project id. Run `sawala project use <slug>` in a terminal to refresh, then retry.',
       )
     }
-    return await ctx.api<unknown>(
-      `/cli/kontena/projects/${encodeURIComponent(ctx.activeProjectId)}/content/collection/${encodeURIComponent(input.schemaSlug)}/${encodeURIComponent(input.slugOrId)}`,
-      { method: 'PUT', body: { status: 'draft' } },
+    return await withEntryPath(ctx, ctx.activeProjectId, input, (path) =>
+      ctx.api<unknown>(path, { method: 'PUT', body: { status: 'draft' } }),
     )
   },
 }
